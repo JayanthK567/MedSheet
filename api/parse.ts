@@ -31,7 +31,7 @@ Rules:
 3. If metadata like patient name, hospital, or date is missing, use "Not specified".`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.5-flash-lite',
       contents: [
         { inlineData: { mimeType, data } },
         { text: prompt },
