@@ -547,10 +547,10 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
               Reference Only
             </span>
           </div>
-          <p className="mb-3 text-xs text-indigo-800">
+          {/*<p className="mb-3 text-xs text-indigo-800">
             Recorded on the slip as prior or ongoing treatment—kept separate so it is not confused
             with newly prescribed doses.
-          </p>
+          </p>*/}
           <div className="space-y-2">
             {data.medicationHistory.map((entry, i) => (
               <input
