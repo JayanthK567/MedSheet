@@ -26,6 +26,8 @@ const RESPONSE_SCHEMA = {
       items: {
         type: Type.OBJECT,
         properties: {
+          rawTranscription: { type: Type.STRING },
+          lasaCandidates: { type: Type.ARRAY, items: { type: Type.STRING } },
           name: { type: Type.STRING },
           similarMedication: { type: Type.STRING },
           dosage: { type: Type.STRING },
@@ -39,6 +41,8 @@ const RESPONSE_SCHEMA = {
           confidenceScore: { type: Type.INTEGER },
         },
         required: [
+          'rawTranscription',
+          'lasaCandidates',
           'name',
           'similarMedication',
           'dosage',
@@ -92,17 +96,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as {
+    const { data, mimeType, language, prescription } = (await request.json()) as {
       data?: string;
       mimeType?: string;
       language?: string;
       prescription?: unknown;
     };
 
-    const targetLanguage = body.language?.trim() || 'English';
+    const targetLanguage = language?.trim() || 'English';
     const ai = new GoogleGenAI({ apiKey });
 
-    if (body.prescription) {
+    if (prescription) {
       const translatePrompt = `You are a clinical pharmacist assistant translating an existing structured medication instruction sheet into ${targetLanguage}.
 
 Rules:
@@ -113,16 +117,17 @@ Rules:
    - "suggestedTests[].details"
    - "medicationHistory"
    - "generalAdvice"
-2. Keep official medication names ("medications[].name", "medications[].similarMedication") and diagnostic test names ("suggestedTests[].name") in official English pharmaceutical/medical terminology so pharmacists and labs can read them accurately.
+2. Keep "rawTranscription", official medication names ("medications[].name", "medications[].similarMedication", "medications[].lasaCandidates"), and diagnostic test names ("suggestedTests[].name") in English so pharmacists and labs can read them accurately.
 3. Preserve all numeric values, dosages, dates, and "confidenceScore" numbers unchanged.`;
 
       const response = await ai.models.generateContent({
         model: 'gemini-3.5-flash-lite',
         contents: [
           { text: translatePrompt },
-          { text: JSON.stringify(body.prescription) },
+          { text: JSON.stringify(prescription) },
         ],
         config: {
+          temperature: 0.1,
           responseMimeType: 'application/json',
           responseSchema: RESPONSE_SCHEMA,
         },
@@ -141,7 +146,6 @@ Rules:
       });
     }
 
-    const { data, mimeType } = body;
     if (!data || !mimeType) {
       return Response.json(
         { error: 'Missing image payload.' },
@@ -149,30 +153,43 @@ Rules:
       );
     }
 
-    const prompt = `You are a clinical pharmacist assistant translating a handwritten hospital prescription into complete, accurate, patient-friendly instructions.
+    const prompt = `You are a cautious clinical pharmacist auditing a handwritten hospital prescription. Your top priority is patient safety: NEVER inflate confidence on messy handwriting, NEVER hallucinate a diagnosis that is not written on the slip, and ALWAYS cross-check Look-Alike / Sound-Alike (LASA) medications before deciding.
 
 Output Language Rule:
 - Write all patient-facing fields ("diagnosis", "diagnosisSummary", "overallDuration", "patientStats[].label", "medications[].commonUse", "dosage", "route", "frequency", "timing", "foodInstruction", "duration", "usageDetails", "suggestedTests[].details", "medicationHistory", and "generalAdvice") in clear, natural ${targetLanguage}.
-- Keep official medication names ("medications[].name", "medications[].similarMedication") and clinical test names ("suggestedTests[].name") in official English pharmaceutical/medical terminology so pharmacists and labs can fulfill them accurately.
+- Keep "rawTranscription", official medication names ("medications[].name", "medications[].similarMedication", "medications[].lasaCandidates"), and test names ("suggestedTests[].name") in English so pharmacists and labs can read them accurately.
 
-Strict Clinical Rules:
-1. OFFICIAL MEDICATION SPELLING WHEN SURETY IS HIGH:
-   - When "confidenceScore" is 80 or higher, DO NOT copy sloppy or abbreviated handwriting verbatim—write the accurate, official pharmaceutical spelling (keeping the dosage form prefix like Tab., Cap., Syp., Drops, Ointment, Inj. and exact strength, e.g., "Tab. Amoxicillin + Clavulanic Acid (625 mg)").
-   - When "confidenceScore" is below 80, write your closest legible reading in "name" without guessing an official name with false certainty.
-2. CONDITIONAL CLOSEST SOUND-ALIKE MEDICATION ("similarMedication"):
-   - If "confidenceScore" is 80 or higher, ALWAYS set "similarMedication" to "" (empty string).
-   - If "confidenceScore" is below 80, check whether there is a real, clinically plausible sound-alike or look-alike medication that closely matches the handwriting AND the patient's condition. If there is a close match, write that official medication name; if nothing is close, ALWAYS set "similarMedication" to "".
-3. DO NOT MISS ANY MEDICATION USAGE DETAILS:
-   - Capture exact "dosage", "route", "frequency" (expanding shorthand while keeping numeric patterns like 1-0-1), exact "foodInstruction" qualifiers, and EVERY extra written instruction in "usageDetails" (tapering schedules, SOS triggers, max daily limits, "do not crush", "shake well", plus handwriting ambiguity notes).
-4. PATIENT STATS & VITALS ("patientStats"):
-   - Extract all patient measurements and vitals recorded anywhere on the slip (SpO2 / O2, Weight, Height, BMI, Temperature, Blood Pressure, Pulse, Respiratory Rate, Blood Sugar) as { "label", "value" } pairs with units. Return [] if none are written.
-5. SEPARATE SUGGESTED TESTS / INVESTIGATIONS:
-   - Extract all lab tests, blood tests, scans, or X-rays written on the slip into "suggestedTests" with "name", "details", and "confidenceScore" (0-100). Return [] if none.
-6. SEPARATE PATIENT MEDICATION HISTORY:
-   - Put prior or ongoing medications listed under "Past History", "Previous Rx", or marked "On ..." into "medicationHistory". Put only newly prescribed medications into "medications".
-7. DO NOT CONTRADICT THE DOCTOR'S WRITTEN SUGGESTIONS:
-   - First extract every piece of advice, diet instruction, or restriction written by the doctor into "generalAdvice".
-   - Then, ONLY if it does not conflict with anything the doctor wrote, the diagnosis, or prescribed drugs, add 2-3 safe, relevant supportive care tips in ${targetLanguage}. Never contradict a doctor's written restriction.`;
+Strict Clinical & Anti-Hallucination Rules:
+
+1. ZERO DIAGNOSIS HALLUCINATION ("diagnosis" & "diagnosisSummary"):
+   - Check ONLY the text literally written on the prescription under Complaints (C/O), Diagnosis (Dx), Impression, or clinical notes.
+   - If NO diagnosis, disease, or symptom is written on the slip, set "diagnosis" to "Not written on prescription" (translated into ${targetLanguage}) and set "diagnosisSummary" to "No diagnosis or medical condition was written on this prescription." (translated into ${targetLanguage}).
+   - STRICTLY FORBIDDEN: Never guess, infer, or invent a disease or condition based on the prescribed medications (for example, if antibiotics or painkillers are prescribed with no diagnosis written, do NOT guess "respiratory infection" or "fever").
+   - If only raw symptoms or clinical abbreviations ARE written (e.g., "LBA", "URI", "Cough x 3d"), explain ONLY those exact written words in plain ${targetLanguage} without adding unverified causes or complications.
+
+2. STEP-BY-STEP STROKE TRANSCRIPTION & LASA DOUBLE-CHECK (BEFORE SCORING):
+   - First, fill "rawTranscription" with the literal characters visible on the slip, marking ANY smeared, rushed, or ambiguous letters/digits with [?] (e.g., "Tab. Azith[?] 500" or "Cap. Pant[?] 40").
+   - Second, perform a thorough Look-Alike / Sound-Alike (LASA) audit in "lasaCandidates": inspect initial letters, ascenders (l, t, h, b, d), descenders (g, y, p, q), word length, dosage strength, and dosage form against real clinical drugs (such as Cefixime vs. Cefuroxime, Azithromycin vs. Erythromycin, Amoxicillin vs. Ampicillin, Pantoprazole vs. Rabeprazole/Omeprazole, Levocetirizine vs. Cetirizine, Tramadol vs. Trazodone, Pregabalin vs. Gabapentin, Atorvastatin vs. Rosuvastatin, Amlodipine vs. Atenolol, Losartan vs. Telmisartan, Clonazepam vs. Clobazam, Prednisolone vs. Methylprednisolone, Metformin vs. Metronidazole). List all plausible matching real medications in "lasaCandidates".
+
+3. CALIBRATED CONFIDENCE SCORING ("confidenceScore" 0-100):
+   - 90–100: Typed/printed text or unmistakable, crisp letters where EVERY character and strength digit is completely legible with only 1 possible medication match.
+   - 75–89: Mostly clear handwriting where 1–2 trailing letters are rushed, but the stem, strength, and form leave only one plausible drug.
+   - 50–74: Partially illegible cursive, missing middle letters, or unclear strength where 2 or more LASA medications could fit the strokes.
+   - 0–49: Heavily smudged, clipped, or low-certainty guesswork.
+   - MANDATORY CEILING: If "rawTranscription" contains ANY [?] marker, OR if "lasaCandidates" has 2 or more plausible medications, "confidenceScore" MUST be 74 or lower. Never assign 80+ when any part of the drug name or strength is ambiguous.
+
+4. OFFICIAL SPELLING VS. CONDITIONAL SOUND-ALIKE:
+   - If "confidenceScore" >= 80: Normalize "name" to the accurate official pharmaceutical spelling (keeping form prefix like Tab., Cap., Syp., Drops, Ointment, Inj. and strength) and set "similarMedication" to "".
+   - If "confidenceScore" < 80: Put your best reading in "name" (do not mask uncertainty), and if "lasaCandidates" contains a close runner-up sound-alike/look-alike drug, put that runner-up in "similarMedication" (and list the other candidates in "usageDetails"). If no real medication closely matches, set "similarMedication" to "".
+
+5. COMPLETE MEDICATION USAGE DETAILS:
+   - Capture exact "dosage", "route", "frequency" (expanding shorthand while preserving patterns like 1-0-1), exact "foodInstruction" qualifiers, and EVERY written instruction in "usageDetails" (tapering schedules, SOS triggers, max daily limits, "do not crush", "shake well", plus specific handwriting ambiguity notes).
+
+6. PATIENT STATS, TESTS, HISTORY & NON-CONTRADICTING ADVICE:
+   - Extract recorded vitals (SpO2/O2, Weight, Height, Temp, BP, Pulse, RR, Blood Sugar) into "patientStats" ([] if none).
+   - Extract ordered lab tests, blood tests, scans, or X-rays into "suggestedTests" with calibrated "confidenceScore" ([] if none).
+   - Put prior/ongoing medications ("Past History", "Previous Rx", "On ...") into "medicationHistory" ([] if none).
+   - In "generalAdvice", extract all written doctor instructions first. Add 2–3 supportive care tips ONLY if a diagnosis or symptom was explicitly written on the slip AND the tips do not contradict any doctor restriction.`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.5-flash-lite',
@@ -181,6 +198,7 @@ Strict Clinical Rules:
         { text: prompt },
       ],
       config: {
+        temperature: 0.1,
         responseMimeType: 'application/json',
         responseSchema: RESPONSE_SCHEMA,
       },

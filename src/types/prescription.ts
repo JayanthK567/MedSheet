@@ -23,6 +23,8 @@ export const PatientStatSchema = z.object({
 });
 
 export const MedicationSchema = z.object({
+  rawTranscription: z.string(),
+  lasaCandidates: z.array(z.string()),
   name: z.string().min(1),
   similarMedication: z.string(),
   dosage: z.string(),
@@ -81,6 +83,8 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
   ],
   medications: [
     {
+      rawTranscription: 'Tab. Amoxyclav 625',
+      lasaCandidates: ['Amoxicillin + Clavulanic Acid 625 mg'],
       name: 'Tab. Amoxicillin + Clavulanic Acid (625 mg)',
       similarMedication: '',
       dosage: '1 tablet',
@@ -92,9 +96,11 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
       commonUse: 'Broad-spectrum antibiotic used to treat bacterial infections.',
       usageDetails:
         'Swallow whole—do not crush or chew. Complete the full 5-day course even if symptoms improve early.',
-      confidenceScore: 96,
+      confidenceScore: 95,
     },
     {
+      rawTranscription: 'Tab. Paracetamol 650',
+      lasaCandidates: ['Paracetamol 650 mg'],
       name: 'Tab. Paracetamol (650 mg)',
       similarMedication: '',
       dosage: '1 tablet',
@@ -106,9 +112,15 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
       commonUse: 'Reduces fever and relieves mild-to-moderate body aches or headache.',
       usageDetails:
         'Take only when temperature exceeds 100°F or for body ache. Leave at least 6 hours between doses; maximum 4 tablets in 24 hours.',
-      confidenceScore: 92,
+      confidenceScore: 93,
     },
     {
+      rawTranscription: 'Tab. Levocet[?] [5/10?]',
+      lasaCandidates: [
+        'Tab. Levocetirizine (5 mg)',
+        'Tab. Cetirizine (10 mg)',
+        'Tab. Loratadine (10 mg)',
+      ],
       name: 'Tab. Levocetirizine (5 mg)',
       similarMedication: 'Tab. Cetirizine (10 mg)',
       dosage: '1 tablet',
@@ -120,7 +132,7 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
       commonUse: 'Antihistamine used to relieve sneezing, runny nose, and allergy symptoms.',
       usageDetails:
         'May cause mild drowsiness; take at bedtime. Verify strength on strip as handwriting is faint between 5 mg and 10 mg.',
-      confidenceScore: 42,
+      confidenceScore: 48,
     },
   ],
   suggestedTests: [

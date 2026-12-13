@@ -313,6 +313,12 @@ export function InstructionSheet({
           {data.medications.map((med, idx) => {
             const isLowConfidence = med.confidenceScore < 80;
             const showSimilar = hasSimilarMed(med);
+            const otherCandidates = (med.lasaCandidates || []).filter(
+              (c) =>
+                c.trim() &&
+                c.trim().toLowerCase() !== med.name.trim().toLowerCase() &&
+                c.trim().toLowerCase() !== med.similarMedication.trim().toLowerCase()
+            );
 
             return (
               <div
@@ -334,26 +340,46 @@ export function InstructionSheet({
                   {getConfidenceBadge(med.confidenceScore)}
                 </div>
 
-                {showSimilar && (
-                  <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-100/70 px-3 py-2">
-                    <span className="text-xs font-semibold text-amber-900">
-                      {t.closestSoundAlike}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <PrintableInput
-                        value={med.similarMedication}
-                        onChange={(val) => updateMed(idx, 'similarMedication', val)}
-                        inputClassName="w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => applySimilarMed(idx)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded bg-amber-800 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-amber-900 print:hidden"
-                    >
-                      <ArrowLeftRight size={12} />
-                      {t.useInstead}
-                    </button>
+                {isLowConfidence && (showSimilar || med.rawTranscription) && (
+                  <div className="mb-3 space-y-2 rounded-md border border-amber-300 bg-amber-100/70 px-3 py-2">
+                    {med.rawTranscription && (
+                      <p className="text-xs text-amber-950">
+                        <strong className="font-semibold">Handwriting strokes:</strong>{' '}
+                        <code className="rounded bg-white/80 px-1.5 py-0.5 font-mono text-[11px]">
+                          {med.rawTranscription}
+                        </code>
+                      </p>
+                    )}
+
+                    {showSimilar && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-amber-900">
+                          {t.closestSoundAlike}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <PrintableInput
+                            value={med.similarMedication}
+                            onChange={(val) => updateMed(idx, 'similarMedication', val)}
+                            inputClassName="w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => applySimilarMed(idx)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded bg-amber-800 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-amber-900 print:hidden"
+                        >
+                          <ArrowLeftRight size={12} />
+                          {t.useInstead}
+                        </button>
+                      </div>
+                    )}
+
+                    {otherCandidates.length > 0 && (
+                      <p className="text-[11px] text-amber-900">
+                        <strong className="font-semibold">Other similar-sounding checks:</strong>{' '}
+                        {otherCandidates.join(' • ')}
+                      </p>
+                    )}
                   </div>
                 )}
 
