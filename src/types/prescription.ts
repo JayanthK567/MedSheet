@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+export const PatientStatSchema = z.object({
+  label: z.string().min(1),
+  value: z.string().min(1),
+});
+
 export const MedicationSchema = z.object({
   name: z.string().min(1),
   similarMedication: z.string(),
@@ -27,12 +32,14 @@ export const PrescriptionSchema = z.object({
   diagnosis: z.string(),
   diagnosisSummary: z.string(),
   overallDuration: z.string(),
+  patientStats: z.array(PatientStatSchema),
   medicationHistory: z.array(z.string()),
   medications: z.array(MedicationSchema),
   suggestedTests: z.array(SuggestedTestSchema),
   generalAdvice: z.array(z.string()),
 });
 
+export type PatientStat = z.infer<typeof PatientStatSchema>;
 export type Medication = z.infer<typeof MedicationSchema>;
 export type SuggestedTest = z.infer<typeof SuggestedTestSchema>;
 export type PrescriptionData = z.infer<typeof PrescriptionSchema>;
@@ -45,6 +52,12 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
   diagnosisSummary:
     'A short-term viral or bacterial infection affecting the nose, throat, and airways, commonly causing fever, sore throat, and nasal congestion.',
   overallDuration: '5 days (review with test reports if fever persists)',
+  patientStats: [
+    { label: 'SpO2 (Oxygen)', value: '98%' },
+    { label: 'Temperature', value: '100.4°F' },
+    { label: 'Weight', value: '68 kg' },
+    { label: 'Blood Pressure (BP)', value: '118/76 mmHg' },
+  ],
   medicationHistory: [
     'Cetirizine 10 mg (taken occasionally for seasonal allergies)',
     'Pantoprazole 40 mg (prior gastritis course completed last month)',

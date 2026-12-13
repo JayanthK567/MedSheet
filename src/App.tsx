@@ -23,8 +23,8 @@ export function App() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 pb-16">
-      <header className="mb-6">
+    <main className="mx-auto max-w-4xl px-4 py-8 pb-16 print:max-w-none print:p-0">
+      <header className="mb-6 print:hidden">
         <h1 className="text-3xl font-bold tracking-tight text-teal-700">MedSheet</h1>
         <p className="mt-1 text-slate-600">
           Turn messy hospital prescriptions into clear, printable patient instructions.
@@ -32,7 +32,7 @@ export function App() {
       </header>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden">
           {error}
         </div>
       )}

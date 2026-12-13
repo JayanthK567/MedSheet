@@ -8,9 +8,14 @@ import {
   HeartPulse,
   FlaskConical,
   ArrowLeftRight,
+  Activity,
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
-import type { Medication, PrescriptionData, SuggestedTest } from '../types/prescription';
+import type {
+  Medication,
+  PatientStat,
+  PrescriptionData,
+  SuggestedTest,
+} from '../types/prescription';
 
 interface InstructionSheetProps {
   data: PrescriptionData;
@@ -19,6 +24,13 @@ interface InstructionSheetProps {
 }
 
 export function InstructionSheet({ data, onChange, onReset }: InstructionSheetProps) {
+  const updateStat = (index: number, field: keyof PatientStat, value: string) => {
+    const updatedStats = data.patientStats.map((stat, i) =>
+      i === index ? { ...stat, [field]: value } : stat
+    );
+    onChange({ ...data, patientStats: updatedStats });
+  };
+
   const updateMed = (index: number, field: keyof Medication, value: string) => {
     const updatedMeds = data.medications.map((med, i) =>
       i === index ? { ...med, [field]: value } : med
@@ -85,199 +97,31 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
     );
   };
 
-  const hasOverallDuration =
-    Boolean(data.overallDuration) &&
-    data.overallDuration.trim().toLowerCase() !== 'not specified';
-
-  const handleDownloadPdf = () => {
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-    const margin = 15;
-    const maxWidth = 180;
-    let y = 20;
-
-    const ensureSpace = (needed = 25) => {
-      if (y + needed > 275) {
-        doc.addPage();
-        y = 20;
-      }
-    };
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(18);
-    doc.text('MedSheet - Patient Medication Instructions', margin, y);
-    y += 8;
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.text(`Patient: ${data.patientName}   |   Date: ${data.date}`, margin, y);
-    y += 5;
-    doc.text(`Source: ${data.doctorOrHospital}`, margin, y);
-    y += 5;
-    doc.text(`Diagnosis: ${data.diagnosis}`, margin, y);
-    y += 5;
-
-    if (hasOverallDuration) {
-      doc.text(`Overall Duration: ${data.overallDuration}`, margin, y);
-      y += 5;
-    }
-
-    if (data.diagnosisSummary) {
-      const summaryLines = doc.splitTextToSize(
-        `Summary: ${data.diagnosisSummary}`,
-        maxWidth
-      );
-      doc.text(summaryLines, margin, y);
-      y += summaryLines.length * 5;
-    }
-
-    y += 3;
-    doc.setDrawColor(200);
-    doc.line(margin, y, 195, y);
-    y += 8;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text('Prescribed Medications:', margin, y);
-    y += 7;
-
-    data.medications.forEach((med, idx) => {
-      ensureSpace(38);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      const title = `${idx + 1}. ${med.name} (${Math.round(med.confidenceScore)}% sure)`;
-      doc.text(title, margin, y);
-      y += 5.5;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-
-      if (hasSimilarMed(med)) {
-        const similarLines = doc.splitTextToSize(
-          `Closest sound-alike: ${med.similarMedication} (verify with pharmacist)`,
-          maxWidth - 4
-        );
-        doc.text(similarLines, margin + 4, y);
-        y += similarLines.length * 5;
-      }
-
-      if (med.commonUse) {
-        const useLines = doc.splitTextToSize(
-          `Usually used for: ${med.commonUse}`,
-          maxWidth - 4
-        );
-        doc.text(useLines, margin + 4, y);
-        y += useLines.length * 5;
-      }
-
-      const schedule = `Dose: ${med.dosage} (${med.route})  |  Schedule: ${med.frequency} [${med.timing.join(', ')}]  |  ${med.foodInstruction}  |  Duration: ${med.duration}`;
-      const scheduleLines = doc.splitTextToSize(schedule, maxWidth - 4);
-      doc.text(scheduleLines, margin + 4, y);
-      y += scheduleLines.length * 5;
-
-      if (med.usageDetails) {
-        const detailLines = doc.splitTextToSize(
-          `Instructions: ${med.usageDetails}`,
-          maxWidth - 4
-        );
-        doc.text(detailLines, margin + 4, y);
-        y += detailLines.length * 5;
-      }
-
-      y += 4;
-    });
-
-    if (data.suggestedTests.length > 0) {
-      ensureSpace(28);
-      doc.setDrawColor(220);
-      doc.line(margin, y, 195, y);
-      y += 7;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.text('Suggested Tests & Investigations:', margin, y);
-      y += 6.5;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      data.suggestedTests.forEach((test, idx) => {
-        ensureSpace(16);
-        const line = `${idx + 1}. ${test.name} (${Math.round(test.confidenceScore)}% sure)${
-          test.details ? ` — ${test.details}` : ''
-        }`;
-        const lines = doc.splitTextToSize(line, maxWidth - 2);
-        doc.text(lines, margin + 2, y);
-        y += lines.length * 5 + 1;
-      });
-      y += 3;
-    }
-
-    if (data.generalAdvice.length > 0) {
-      ensureSpace(25);
-      doc.setDrawColor(220);
-      doc.line(margin, y, 195, y);
-      y += 7;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.text('Doctor Advice & Supportive Suggestions:', margin, y);
-      y += 6.5;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      data.generalAdvice.forEach((tip) => {
-        ensureSpace(14);
-        const tipLines = doc.splitTextToSize(`• ${tip}`, maxWidth - 2);
-        doc.text(tipLines, margin + 2, y);
-        y += tipLines.length * 5;
-      });
-      y += 3;
-    }
-
-    if (data.medicationHistory.length > 0) {
-      ensureSpace(25);
-      doc.setDrawColor(220);
-      doc.line(margin, y, 195, y);
-      y += 7;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12);
-      doc.text('Patient Medication History (Previous / Ongoing):', margin, y);
-      y += 6.5;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      data.medicationHistory.forEach((entry) => {
-        ensureSpace(14);
-        const lines = doc.splitTextToSize(`• ${entry}`, maxWidth - 2);
-        doc.text(lines, margin + 2, y);
-        y += lines.length * 5;
-      });
-    }
-
-    doc.setFontSize(8);
-    doc.setTextColor(120);
-    doc.text(
-      'Generated by MedSheet. Always verify unclear dosages or tests with your prescribing doctor or pharmacist.',
-      margin,
-      287
-    );
-
-    doc.save(`MedSheet-${data.patientName.replace(/\s+/g, '_') || 'Instructions'}.pdf`);
+  const handlePrintUi = () => {
+    const previousTitle = document.title;
+    const safePatient = data.patientName.trim().replace(/\s+/g, '_') || 'Instructions';
+    document.title = `MedSheet-${safePatient}`;
+    window.print();
+    document.title = previousTitle;
   };
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:shadow-none">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Medication Instruction Sheet</h2>
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-teal-700 px-2 py-0.5 text-xs font-bold tracking-wide text-white">
+                MedSheet
+              </span>
+              <h2 className="text-xl font-bold text-slate-900">Medication Instruction Sheet</h2>
+            </div>
             <p className="mt-1 text-sm text-slate-500">
               {data.doctorOrHospital} • {data.date}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex flex-wrap gap-2.5 print:hidden">
             <button
               type="button"
               onClick={onReset}
@@ -288,7 +132,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
             </button>
             <button
               type="button"
-              onClick={handleDownloadPdf}
+              onClick={handlePrintUi}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
             >
               <Download size={16} />
@@ -329,7 +173,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
           </label>
         </div>
 
-        <div className="mb-5 rounded-lg border border-teal-200 bg-teal-50/60 p-3.5">
+        <div className="mb-5 break-inside-avoid rounded-lg border border-teal-200 bg-teal-50/60 p-3.5">
           <label className="block">
             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-teal-900">
               <Info size={14} /> Diagnosis Summary
@@ -338,8 +182,11 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
               rows={2}
               value={data.diagnosisSummary}
               onChange={(e) => onChange({ ...data, diagnosisSummary: e.target.value })}
-              className="w-full rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none print:hidden"
             />
+            <div className="hidden whitespace-pre-wrap rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 print:block">
+              {data.diagnosisSummary}
+            </div>
           </label>
         </div>
 
@@ -355,7 +202,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
             return (
               <div
                 key={idx}
-                className={`rounded-lg border p-4 ${
+                className={`break-inside-avoid rounded-lg border p-4 ${
                   isLowConfidence
                     ? 'border-amber-300 bg-amber-50/50'
                     : 'border-slate-200 bg-slate-50'
@@ -383,7 +230,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                     <button
                       type="button"
                       onClick={() => applySimilarMed(idx)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded bg-amber-800 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-amber-900"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded bg-amber-800 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-amber-900 print:hidden"
                     >
                       <ArrowLeftRight size={12} />
                       Use instead
@@ -467,8 +314,11 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                     rows={2}
                     value={med.usageDetails}
                     onChange={(e) => updateMed(idx, 'usageDetails', e.target.value)}
-                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none print:hidden"
                   />
+                  <div className="hidden whitespace-pre-wrap rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 print:block">
+                    {med.usageDetails}
+                  </div>
                 </label>
               </div>
             );
@@ -476,7 +326,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         </div>
 
         {data.generalAdvice.length > 0 && (
-          <div className="mt-6 border-t border-slate-200 pt-5">
+          <div className="mt-6 break-inside-avoid border-t border-slate-200 pt-5">
             <h3 className="mb-1 flex items-center gap-1.5 text-base font-bold text-slate-900">
               <HeartPulse size={18} className="text-teal-700" />
               Doctor Advice &amp; Supportive Suggestions
@@ -498,8 +348,41 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         )}
       </div>
 
+      {data.patientStats.length > 0 && (
+        <section className="break-inside-avoid rounded-xl border border-emerald-200 bg-emerald-50/50 p-6 shadow-sm print:shadow-none">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-emerald-950">
+              <Activity size={18} className="text-emerald-700" />
+              Patient Vitals &amp; Stats
+            </h3>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+              Recorded Vitals
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {data.patientStats.map((stat, idx) => (
+              <div
+                key={idx}
+                className="rounded-lg border border-emerald-200 bg-white p-3"
+              >
+                <input
+                  value={stat.label}
+                  onChange={(e) => updateStat(idx, 'label', e.target.value)}
+                  className="mb-1 w-full text-xs font-semibold text-slate-500 focus:text-emerald-700 focus:outline-none"
+                />
+                <input
+                  value={stat.value}
+                  onChange={(e) => updateStat(idx, 'value', e.target.value)}
+                  className="w-full text-base font-bold text-slate-900 focus:text-emerald-700 focus:outline-none"
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {data.suggestedTests.length > 0 && (
-        <section className="rounded-xl border border-sky-200 bg-sky-50/50 p-6 shadow-sm">
+        <section className="break-inside-avoid rounded-xl border border-sky-200 bg-sky-50/50 p-6 shadow-sm print:shadow-none">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-base font-bold text-sky-950">
               <FlaskConical size={18} className="text-sky-700" />
@@ -514,7 +397,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
             {data.suggestedTests.map((test, idx) => (
               <div
                 key={idx}
-                className="rounded-lg border border-sky-200 bg-white p-3.5 shadow-2xs"
+                className="rounded-lg border border-sky-200 bg-white p-3.5"
               >
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <input
@@ -537,7 +420,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
       )}
 
       {data.medicationHistory.length > 0 && (
-        <section className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-6 shadow-sm">
+        <section className="break-inside-avoid rounded-xl border border-indigo-200 bg-indigo-50/50 p-6 shadow-sm print:shadow-none">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-base font-bold text-indigo-950">
               <History size={18} className="text-indigo-700" />
