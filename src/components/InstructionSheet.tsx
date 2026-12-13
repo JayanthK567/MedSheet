@@ -7,6 +7,7 @@ import {
   History,
   HeartPulse,
   FlaskConical,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { Medication, PrescriptionData, SuggestedTest } from '../types/prescription';
@@ -21,6 +22,15 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
   const updateMed = (index: number, field: keyof Medication, value: string) => {
     const updatedMeds = data.medications.map((med, i) =>
       i === index ? { ...med, [field]: value } : med
+    );
+    onChange({ ...data, medications: updatedMeds });
+  };
+
+  const applySimilarMed = (index: number) => {
+    const updatedMeds = data.medications.map((med, i) =>
+      i === index && med.similarMedication.trim()
+        ? { ...med, name: med.similarMedication.trim(), similarMedication: '' }
+        : med
     );
     onChange({ ...data, medications: updatedMeds });
   };
@@ -40,6 +50,16 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
   const updateAdvice = (index: number, value: string) => {
     const updated = data.generalAdvice.map((item, i) => (i === index ? value : item));
     onChange({ ...data, generalAdvice: updated });
+  };
+
+  const hasSimilarMed = (med: Medication) => {
+    const val = med.similarMedication?.trim() || '';
+    return (
+      med.confidenceScore < 80 &&
+      val.length > 0 &&
+      val.toLowerCase() !== 'none' &&
+      val.toLowerCase() !== 'n/a'
+    );
   };
 
   const getConfidenceBadge = (score: number) => {
@@ -121,7 +141,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
     y += 7;
 
     data.medications.forEach((med, idx) => {
-      ensureSpace(35);
+      ensureSpace(38);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
@@ -131,6 +151,15 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
+
+      if (hasSimilarMed(med)) {
+        const similarLines = doc.splitTextToSize(
+          `Closest sound-alike: ${med.similarMedication} (verify with pharmacist)`,
+          maxWidth - 4
+        );
+        doc.text(similarLines, margin + 4, y);
+        y += similarLines.length * 5;
+      }
 
       if (med.commonUse) {
         const useLines = doc.splitTextToSize(
@@ -321,6 +350,8 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         <div className="space-y-4">
           {data.medications.map((med, idx) => {
             const isLowConfidence = med.confidenceScore < 80;
+            const showSimilar = hasSimilarMed(med);
+
             return (
               <div
                 key={idx}
@@ -338,6 +369,27 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                   />
                   {getConfidenceBadge(med.confidenceScore)}
                 </div>
+
+                {showSimilar && (
+                  <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-100/70 px-3 py-2">
+                    <span className="text-xs font-semibold text-amber-900">
+                      Closest sound-alike:
+                    </span>
+                    <input
+                      value={med.similarMedication}
+                      onChange={(e) => updateMed(idx, 'similarMedication', e.target.value)}
+                      className="min-w-44 flex-1 rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => applySimilarMed(idx)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded bg-amber-800 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-amber-900"
+                    >
+                      <ArrowLeftRight size={12} />
+                      Use instead
+                    </button>
+                  </div>
+                )}
 
                 <div className="mb-3">
                   <label className="block">
@@ -495,10 +547,10 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
               Reference Only
             </span>
           </div>
-          {/*<p className="mb-3 text-xs text-indigo-800">
+          <p className="mb-3 text-xs text-indigo-800">
             Recorded on the slip as prior or ongoing treatment—kept separate so it is not confused
             with newly prescribed doses.
-          </p>*/}
+          </p>
           <div className="space-y-2">
             {data.medicationHistory.map((entry, i) => (
               <input

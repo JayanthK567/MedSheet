@@ -34,16 +34,20 @@ Strict Rules:
    - Expand shorthand in "frequency" while preserving exact numeric patterns (e.g., "1-0-1 (Twice daily)", "0-0-1 (Once at night)", "QID (4 times daily)", "SOS (As needed)").
    - Preserve exact meal/timing qualifiers in "foodInstruction" (e.g., "30 mins before breakfast", "Empty stomach", "After food", "With meals", "Not applicable").
    - In "usageDetails", include EVERY single extra instruction written next to, above, or below the medicine (such as tapering schedules, SOS triggers like "if fever > 100°F", max daily limits, "dissolve in water", "shake well", "do not crush", storage notes) PLUS any handwriting ambiguity explanation. Never omit or summarize away written dosage instructions.
-2. SEPARATE SUGGESTED TESTS / INVESTIGATIONS:
+2. CONDITIONAL CLOSEST SOUND-ALIKE MEDICATION ("similarMedication"):
+   - If "confidenceScore" is 80 or higher (surety is high enough), ALWAYS set "similarMedication" to "" (empty string).
+   - If "confidenceScore" is below 80, check whether there is a real, clinically plausible sound-alike or look-alike medication that closely matches the handwritten letters/phonetics AND the patient's condition. If there is a close match, write only that medication's name (and dosage form/strength if evident, e.g., "Tab. Cetirizine (10 mg)").
+   - If "confidenceScore" is below 80 and NO real medication closely matches the handwriting, ALWAYS set "similarMedication" to "" (empty string). Never force or invent a weak match.
+3. SEPARATE SUGGESTED TESTS / INVESTIGATIONS:
    - Extract all laboratory tests, blood tests, scans, X-rays, or diagnostic investigations written on the slip (often under "Adv:", "Investigations:", "Ix:", "Tests:", or margin notes) into "suggestedTests".
    - Include any prep or timing notes (e.g., "Fasting", "Before review") in "details" and an integer "confidenceScore" (0-100). If none are written, return [].
-3. SEPARATE PATIENT MEDICATION HISTORY:
+4. SEPARATE PATIENT MEDICATION HISTORY:
    - Put prior or ongoing medications listed under "Past History", "Previous Rx", "Previous Investigations & Rx", or marked "On ..." into "medicationHistory" as clear strings. Put only newly prescribed medications into "medications".
-4. DO NOT CONTRADICT THE DOCTOR'S WRITTEN SUGGESTIONS:
+5. DO NOT CONTRADICT THE DOCTOR'S WRITTEN SUGGESTIONS:
    - First extract every piece of advice, diet instruction, activity restriction, or precaution written by the doctor on the prescription into "generalAdvice".
    - Then, ONLY if it does not conflict with anything the doctor wrote, the patient's diagnosis, or prescribed drugs, add 2-3 safe, relevant supportive care tips (e.g., "Inhale warm steam frequently" for cold/congestion).
    - CRITICAL: Never generate a suggestion that contradicts a doctor's written restriction (for example, do NOT suggest "drink plenty of fluids" if the prescription notes fluid restriction, heart failure, or renal fluid limits; do NOT suggest exercises if bed rest is advised).
-5. DIAGNOSIS, OVERALL DURATION & CONFIDENCE:
+6. DIAGNOSIS, OVERALL DURATION & CONFIDENCE:
    - Summarize the diagnosis in 1-2 plain-English sentences in "diagnosisSummary".
    - Extract "overallDuration" if an overall course or follow-up period is written (else "Not specified").
    - Set "commonUse" to what each prescribed medicine is usually used for in plain language.
@@ -73,6 +77,7 @@ Strict Rules:
                 type: Type.OBJECT,
                 properties: {
                   name: { type: Type.STRING },
+                  similarMedication: { type: Type.STRING },
                   dosage: { type: Type.STRING },
                   route: { type: Type.STRING },
                   frequency: { type: Type.STRING },
@@ -85,6 +90,7 @@ Strict Rules:
                 },
                 required: [
                   'name',
+                  'similarMedication',
                   'dosage',
                   'route',
                   'frequency',

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const MedicationSchema = z.object({
   name: z.string().min(1),
+  similarMedication: z.string(),
   dosage: z.string(),
   route: z.string(),
   frequency: z.string(),
@@ -51,6 +52,7 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
   medications: [
     {
       name: 'Tab. Amoxicillin + Clavulanic Acid (625 mg)',
+      similarMedication: '',
       dosage: '1 tablet',
       route: 'Oral (swallow whole with water)',
       frequency: 'Twice daily (1-0-1 / BD)',
@@ -64,6 +66,7 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
     },
     {
       name: 'Tab. Paracetamol (650 mg)',
+      similarMedication: '',
       dosage: '1 tablet',
       route: 'Oral',
       frequency: 'Every 6–8 hours if fever > 100°F (SOS)',
@@ -77,6 +80,7 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
     },
     {
       name: 'Tab. Levocetirizine (5 mg)',
+      similarMedication: 'Tab. Cetirizine (10 mg)',
       dosage: '1 tablet',
       route: 'Oral',
       frequency: 'Once daily at bedtime (0-0-1 / HS)',
