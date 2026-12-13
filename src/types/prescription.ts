@@ -7,8 +7,9 @@ export const MedicationSchema = z.object({
   timing: z.array(z.string()),
   foodInstruction: z.enum(['Before food', 'After food', 'With food', 'Anytime']),
   duration: z.string(),
+  commonUse: z.string(),
   notes: z.string(),
-  confidence: z.enum(['high', 'uncertain']),
+  confidenceScore: z.number().min(0).max(100),
 });
 
 export const PrescriptionSchema = z.object({
@@ -16,6 +17,7 @@ export const PrescriptionSchema = z.object({
   doctorOrHospital: z.string(),
   date: z.string(),
   diagnosis: z.string(),
+  diagnosisSummary: z.string(),
   medications: z.array(MedicationSchema),
   generalAdvice: z.array(z.string()),
 });
@@ -28,6 +30,8 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
   doctorOrHospital: 'City General Hospital - Outpatient Dept.',
   date: '2026-12-13',
   diagnosis: 'Acute Upper Respiratory Tract Infection',
+  diagnosisSummary:
+    'A short-term viral or bacterial infection affecting the nose, throat, and airways, commonly causing fever, sore throat, and nasal congestion.',
   medications: [
     {
       name: 'Amoxicillin + Clavulanic Acid (625 mg)',
@@ -36,8 +40,9 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
       timing: ['Morning (8:00 AM)', 'Night (8:00 PM)'],
       foodInstruction: 'After food',
       duration: '5 days',
+      commonUse: 'Broad-spectrum antibiotic used to treat bacterial infections.',
       notes: 'Complete the full antibiotic course even if symptoms improve.',
-      confidence: 'high',
+      confidenceScore: 96,
     },
     {
       name: 'Paracetamol (650 mg)',
@@ -46,8 +51,9 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
       timing: ['As needed'],
       foodInstruction: 'After food',
       duration: '3 days',
+      commonUse: 'Reduces fever and relieves mild-to-moderate body aches or headache.',
       notes: 'Do not exceed 4 tablets in 24 hours.',
-      confidence: 'high',
+      confidenceScore: 92,
     },
     {
       name: 'Levocetirizine (5 mg)',
@@ -56,8 +62,9 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
       timing: ['Night (9:00 PM)'],
       foodInstruction: 'Anytime',
       duration: '5 days',
-      notes: 'Verify strength on strip; handwriting unclear between 5 mg and 10 mg.',
-      confidence: 'uncertain',
+      commonUse: 'Antihistamine used to relieve sneezing, runny nose, and allergy symptoms.',
+      notes: 'Verify strength on strip; handwriting is faint between 5 mg and 10 mg.',
+      confidenceScore: 42,
     },
   ],
   generalAdvice: [

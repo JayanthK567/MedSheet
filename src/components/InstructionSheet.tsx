@@ -1,4 +1,4 @@
-import { Download, AlertTriangle, CheckCircle2, RotateCcw } from 'lucide-react';
+import { Download, AlertTriangle, CheckCircle2, RotateCcw, Info } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import type { Medication, PrescriptionData } from '../types/prescription';
 
@@ -11,15 +11,32 @@ interface InstructionSheetProps {
 export function InstructionSheet({ data, onChange, onReset }: InstructionSheetProps) {
   const updateMed = (index: number, field: keyof Medication, value: string) => {
     const updatedMeds = data.medications.map((med, i) =>
-      i === index
-        ? {
-            ...med,
-            [field]: value,
-            confidence: field === 'name' || field === 'dosage' ? 'high' : med.confidence,
-          }
-        : med
+      i === index ? { ...med, [field]: value } : med
     );
     onChange({ ...data, medications: updatedMeds });
+  };
+
+  const getConfidenceBadge = (score: number) => {
+    const rounded = Math.round(score);
+    if (rounded >= 80) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+          <CheckCircle2 size={14} /> {rounded}% sure
+        </span>
+      );
+    }
+    if (rounded >= 50) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+          <AlertTriangle size={14} /> {rounded}% sure
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800">
+        <AlertTriangle size={14} /> {rounded}% sure
+      </span>
+    );
   };
 
   const handleDownloadPdf = () => {
@@ -39,29 +56,49 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
     y += 5;
     doc.text(`Source: ${data.doctorOrHospital}`, margin, y);
     y += 5;
-    doc.text(`Diagnosis / Notes: ${data.diagnosis}`, margin, y);
-    y += 8;
+    doc.text(`Diagnosis: ${data.diagnosis}`, margin, y);
+    y += 5;
 
+    if (data.diagnosisSummary) {
+      const summaryLines = doc.splitTextToSize(
+        `Summary: ${data.diagnosisSummary}`,
+        maxWidth
+      );
+      doc.text(summaryLines, margin, y);
+      y += summaryLines.length * 5;
+    }
+
+    y += 3;
     doc.setDrawColor(200);
     doc.line(margin, y, 195, y);
     y += 8;
 
     data.medications.forEach((med, idx) => {
-      if (y > 255) {
+      if (y > 245) {
         doc.addPage();
         y = 20;
       }
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(12);
-      const title = `${idx + 1}. ${med.name}${med.confidence === 'uncertain' ? ' [VERIFY WITH PHARMACIST]' : ''}`;
+      const title = `${idx + 1}. ${med.name} (${Math.round(med.confidenceScore)}% sure)`;
       doc.text(title, margin, y);
       y += 6;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
+
+      if (med.commonUse) {
+        const useLines = doc.splitTextToSize(
+          `Usually used for: ${med.commonUse}`,
+          maxWidth - 4
+        );
+        doc.text(useLines, margin + 4, y);
+        y += useLines.length * 5;
+      }
+
       const schedule = `Dose: ${med.dosage}  |  Schedule: ${med.frequency} (${med.timing.join(', ')})  |  ${med.foodInstruction}  |  Duration: ${med.duration}`;
-      const scheduleLines = doc.splitTextToSize(schedule, maxWidth);
+      const scheduleLines = doc.splitTextToSize(schedule, maxWidth - 4);
       doc.text(scheduleLines, margin + 4, y);
       y += scheduleLines.length * 5;
 
@@ -135,7 +172,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         </div>
       </div>
 
-      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-slate-600">Patient Name</span>
           <input
@@ -156,76 +193,98 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         </label>
       </div>
 
+      <div className="mb-5 rounded-lg border border-teal-200 bg-teal-50/60 p-3.5">
+        <label className="block">
+          <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+            <Info size={14} /> Diagnosis Summary
+          </span>
+          <textarea
+            rows={2}
+            value={data.diagnosisSummary}
+            onChange={(e) => onChange({ ...data, diagnosisSummary: e.target.value })}
+            className="w-full rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
+          />
+        </label>
+      </div>
+
       <div className="space-y-4">
-        {data.medications.map((med, idx) => (
-          <div
-            key={idx}
-            className={`rounded-lg border p-4 ${
-              med.confidence === 'uncertain'
-                ? 'border-amber-400 bg-amber-50/70'
-                : 'border-slate-200 bg-slate-50'
-            }`}
-          >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <input
-                value={med.name}
-                onChange={(e) => updateMed(idx, 'name', e.target.value)}
-                className="min-w-60 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
-              />
-              {med.confidence === 'uncertain' ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                  <AlertTriangle size={14} /> Double-check handwriting
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                  <CheckCircle2 size={14} /> Clear
-                </span>
-              )}
-            </div>
+        {data.medications.map((med, idx) => {
+          const isLowConfidence = med.confidenceScore < 80;
+          return (
+            <div
+              key={idx}
+              className={`rounded-lg border p-4 ${
+                isLowConfidence
+                  ? 'border-amber-300 bg-amber-50/50'
+                  : 'border-slate-200 bg-slate-50'
+              }`}
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <input
+                  value={med.name}
+                  onChange={(e) => updateMed(idx, 'name', e.target.value)}
+                  className="min-w-60 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+                {getConfidenceBadge(med.confidenceScore)}
+              </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-slate-600">Dosage</span>
-                <input
-                  value={med.dosage}
-                  onChange={(e) => updateMed(idx, 'dosage', e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-slate-600">Frequency</span>
-                <input
-                  value={med.frequency}
-                  onChange={(e) => updateMed(idx, 'frequency', e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-slate-600">
-                  Meal Timing
-                </span>
-                <input
-                  value={med.foodInstruction}
-                  onChange={(e) => updateMed(idx, 'foodInstruction', e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-slate-600">Duration</span>
-                <input
-                  value={med.duration}
-                  onChange={(e) => updateMed(idx, 'duration', e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
-                />
-              </label>
-            </div>
+              <div className="mb-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">
+                    Usually Used For
+                  </span>
+                  <input
+                    value={med.commonUse}
+                    onChange={(e) => updateMed(idx, 'commonUse', e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
+              </div>
 
-            <p className="mt-3 text-sm text-slate-700">
-              <strong className="font-semibold">Daily Slots:</strong> {med.timing.join(' • ')}
-            </p>
-            {med.notes && <p className="mt-1 text-sm text-slate-600">{med.notes}</p>}
-          </div>
-        ))}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">Dosage</span>
+                  <input
+                    value={med.dosage}
+                    onChange={(e) => updateMed(idx, 'dosage', e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">Frequency</span>
+                  <input
+                    value={med.frequency}
+                    onChange={(e) => updateMed(idx, 'frequency', e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">
+                    Meal Timing
+                  </span>
+                  <input
+                    value={med.foodInstruction}
+                    onChange={(e) => updateMed(idx, 'foodInstruction', e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">Duration</span>
+                  <input
+                    value={med.duration}
+                    onChange={(e) => updateMed(idx, 'duration', e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <p className="mt-3 text-sm text-slate-700">
+                <strong className="font-semibold">Daily Slots:</strong> {med.timing.join(' • ')}
+              </p>
+              {med.notes && <p className="mt-1 text-sm text-slate-600">{med.notes}</p>}
+            </div>
+          );
+        })}
       </div>
 
       {data.generalAdvice.length > 0 && (
