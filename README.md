@@ -2,8 +2,6 @@
 
 Turn messy handwritten hospital prescriptions into clear, multilingual, printable patient instruction sheets.
 
-![MedSheet Upload Screen](screenshots/01-upload-home.png)
-
 ---
 
 ## Overview
