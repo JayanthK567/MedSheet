@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent, type DragEvent } from 'react';
 import { Upload, FileText, Sparkles } from 'lucide-react';
 
 interface UploadZoneProps {
@@ -10,17 +10,47 @@ interface UploadZoneProps {
 export function UploadZone({ onExtract, onLoadSample, isLoading }: UploadZoneProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const loadFile = (file: File | undefined) => {
+    if (!file || !file.type.startsWith('image/')) return;
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
   };
 
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    loadFile(e.target.files?.[0]);
+  };
+
+  const handleDragOver = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    if (!isLoading) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (isLoading) return;
+    loadFile(e.dataTransfer.files?.[0]);
+  };
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <label className="flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition hover:border-teal-600">
+      <label
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        className={`flex min-h-56 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center transition ${
+          isDragging
+            ? 'border-teal-600 bg-teal-50/60'
+            : 'border-slate-300 bg-slate-50 hover:border-teal-600'
+        }`}
+      >
         <input
           type="file"
           accept="image/*"
@@ -38,7 +68,7 @@ export function UploadZone({ onExtract, onLoadSample, isLoading }: UploadZonePro
           <div className="flex flex-col items-center">
             <Upload className="mb-2 text-teal-700" size={36} />
             <p className="font-semibold text-slate-800">
-              Upload or snap a hospital prescription
+              Drag &amp; drop or click to upload a hospital prescription
             </p>
             <span className="mt-1 text-sm text-slate-500">
               Supports JPG, PNG, or WebP photos
