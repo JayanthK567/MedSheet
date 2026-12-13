@@ -134,7 +134,7 @@ Handwritten hospital prescriptions frequently combine medical shorthand (`OD`, `
 
 1. Clone the repository and install dependencies:
 
-       git clone <your-repo-url>
+       git clone https://github.com/JayanthK567/MedSheet.git
        cd MedSheet
        npm install
 
