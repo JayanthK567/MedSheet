@@ -3,12 +3,19 @@ import { z } from 'zod';
 export const MedicationSchema = z.object({
   name: z.string().min(1),
   dosage: z.string(),
+  route: z.string(),
   frequency: z.string(),
   timing: z.array(z.string()),
-  foodInstruction: z.enum(['Before food', 'After food', 'With food', 'Anytime']),
+  foodInstruction: z.string(),
   duration: z.string(),
   commonUse: z.string(),
-  notes: z.string(),
+  usageDetails: z.string(),
+  confidenceScore: z.number().min(0).max(100),
+});
+
+export const SuggestedTestSchema = z.object({
+  name: z.string().min(1),
+  details: z.string(),
   confidenceScore: z.number().min(0).max(100),
 });
 
@@ -21,10 +28,12 @@ export const PrescriptionSchema = z.object({
   overallDuration: z.string(),
   medicationHistory: z.array(z.string()),
   medications: z.array(MedicationSchema),
+  suggestedTests: z.array(SuggestedTestSchema),
   generalAdvice: z.array(z.string()),
 });
 
 export type Medication = z.infer<typeof MedicationSchema>;
+export type SuggestedTest = z.infer<typeof SuggestedTestSchema>;
 export type PrescriptionData = z.infer<typeof PrescriptionSchema>;
 
 export const SAMPLE_PRESCRIPTION: PrescriptionData = {
@@ -34,44 +43,62 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
   diagnosis: 'Acute Upper Respiratory Tract Infection (Common Cold)',
   diagnosisSummary:
     'A short-term viral or bacterial infection affecting the nose, throat, and airways, commonly causing fever, sore throat, and nasal congestion.',
-  overallDuration: '5 days (follow up if fever persists)',
+  overallDuration: '5 days (review with test reports if fever persists)',
   medicationHistory: [
     'Cetirizine 10 mg (taken occasionally for seasonal allergies)',
     'Pantoprazole 40 mg (prior gastritis course completed last month)',
   ],
   medications: [
     {
-      name: 'Amoxicillin + Clavulanic Acid (625 mg)',
+      name: 'Tab. Amoxicillin + Clavulanic Acid (625 mg)',
       dosage: '1 tablet',
-      frequency: 'Twice daily (BD)',
+      route: 'Oral (swallow whole with water)',
+      frequency: 'Twice daily (1-0-1 / BD)',
       timing: ['Morning (8:00 AM)', 'Night (8:00 PM)'],
-      foodInstruction: 'After food',
+      foodInstruction: 'Immediately after food',
       duration: '5 days',
       commonUse: 'Broad-spectrum antibiotic used to treat bacterial infections.',
-      notes: 'Complete the full antibiotic course even if symptoms improve.',
+      usageDetails:
+        'Swallow whole—do not crush or chew. Complete the full 5-day course even if symptoms improve early.',
       confidenceScore: 96,
     },
     {
-      name: 'Paracetamol (650 mg)',
+      name: 'Tab. Paracetamol (650 mg)',
       dosage: '1 tablet',
-      frequency: 'Every 6-8 hours if fever > 100°F (SOS)',
-      timing: ['As needed'],
+      route: 'Oral',
+      frequency: 'Every 6–8 hours if fever > 100°F (SOS)',
+      timing: ['As needed for fever/pain'],
       foodInstruction: 'After food',
       duration: '3 days',
       commonUse: 'Reduces fever and relieves mild-to-moderate body aches or headache.',
-      notes: 'Do not exceed 4 tablets in 24 hours.',
+      usageDetails:
+        'Take only when temperature exceeds 100°F or for body ache. Leave at least 6 hours between doses; maximum 4 tablets in 24 hours.',
       confidenceScore: 92,
     },
     {
-      name: 'Levocetirizine (5 mg)',
+      name: 'Tab. Levocetirizine (5 mg)',
       dosage: '1 tablet',
-      frequency: 'Once daily (OD)',
+      route: 'Oral',
+      frequency: 'Once daily at bedtime (0-0-1 / HS)',
       timing: ['Night (9:00 PM)'],
-      foodInstruction: 'Anytime',
+      foodInstruction: 'Before or after food',
       duration: '5 days',
       commonUse: 'Antihistamine used to relieve sneezing, runny nose, and allergy symptoms.',
-      notes: 'Verify strength on strip; handwriting is faint between 5 mg and 10 mg.',
+      usageDetails:
+        'May cause mild drowsiness; take at bedtime. Verify strength on strip as handwriting is faint between 5 mg and 10 mg.',
       confidenceScore: 42,
+    },
+  ],
+  suggestedTests: [
+    {
+      name: 'Complete Blood Count (CBC)',
+      details: 'No fasting required; bring report on follow-up visit.',
+      confidenceScore: 94,
+    },
+    {
+      name: 'Chest X-Ray (PA View)',
+      details: 'Recommended if cough or fever continues beyond 3 days.',
+      confidenceScore: 81,
     },
   ],
   generalAdvice: [

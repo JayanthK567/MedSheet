@@ -6,9 +6,10 @@ import {
   Info,
   History,
   HeartPulse,
+  FlaskConical,
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import type { Medication, PrescriptionData } from '../types/prescription';
+import type { Medication, PrescriptionData, SuggestedTest } from '../types/prescription';
 
 interface InstructionSheetProps {
   data: PrescriptionData;
@@ -22,6 +23,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
       i === index ? { ...med, [field]: value } : med
     );
     onChange({ ...data, medications: updatedMeds });
+  };
+
+  const updateTest = (index: number, field: keyof SuggestedTest, value: string) => {
+    const updatedTests = data.suggestedTests.map((test, i) =>
+      i === index ? { ...test, [field]: value } : test
+    );
+    onChange({ ...data, suggestedTests: updatedTests });
   };
 
   const updateHistory = (index: number, value: string) => {
@@ -67,6 +75,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
     const maxWidth = 180;
     let y = 20;
 
+    const ensureSpace = (needed = 25) => {
+      if (y + needed > 275) {
+        doc.addPage();
+        y = 20;
+      }
+    };
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(18);
     doc.text('MedSheet - Patient Medication Instructions', margin, y);
@@ -100,36 +115,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
     doc.line(margin, y, 195, y);
     y += 8;
 
-    if (data.medicationHistory.length > 0) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('Patient Medication History (Previous / Ongoing):', margin, y);
-      y += 6;
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      data.medicationHistory.forEach((entry) => {
-        const lines = doc.splitTextToSize(`• ${entry}`, maxWidth - 2);
-        doc.text(lines, margin + 2, y);
-        y += lines.length * 5;
-      });
-
-      y += 3;
-      doc.setDrawColor(220);
-      doc.line(margin, y, 195, y);
-      y += 7;
-    }
-
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
     doc.text('Prescribed Medications:', margin, y);
     y += 7;
 
     data.medications.forEach((med, idx) => {
-      if (y > 245) {
-        doc.addPage();
-        y = 20;
-      }
+      ensureSpace(35);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
@@ -149,44 +141,95 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         y += useLines.length * 5;
       }
 
-      const schedule = `Dose: ${med.dosage}  |  Schedule: ${med.frequency} (${med.timing.join(', ')})  |  ${med.foodInstruction}  |  Duration: ${med.duration}`;
+      const schedule = `Dose: ${med.dosage} (${med.route})  |  Schedule: ${med.frequency} [${med.timing.join(', ')}]  |  ${med.foodInstruction}  |  Duration: ${med.duration}`;
       const scheduleLines = doc.splitTextToSize(schedule, maxWidth - 4);
       doc.text(scheduleLines, margin + 4, y);
       y += scheduleLines.length * 5;
 
-      if (med.notes) {
-        const noteLines = doc.splitTextToSize(`Note: ${med.notes}`, maxWidth - 4);
-        doc.text(noteLines, margin + 4, y);
-        y += noteLines.length * 5;
+      if (med.usageDetails) {
+        const detailLines = doc.splitTextToSize(
+          `Instructions: ${med.usageDetails}`,
+          maxWidth - 4
+        );
+        doc.text(detailLines, margin + 4, y);
+        y += detailLines.length * 5;
       }
 
       y += 4;
     });
 
-    if (data.generalAdvice.length > 0) {
-      if (y > 245) {
-        doc.addPage();
-        y = 20;
-      }
-      y += 2;
+    if (data.suggestedTests.length > 0) {
+      ensureSpace(28);
+      doc.setDrawColor(220);
+      doc.line(margin, y, 195, y);
+      y += 7;
+
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('General Care & Supportive Suggestions:', margin, y);
-      y += 6;
+      doc.setFontSize(12);
+      doc.text('Suggested Tests & Investigations:', margin, y);
+      y += 6.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      data.suggestedTests.forEach((test, idx) => {
+        ensureSpace(16);
+        const line = `${idx + 1}. ${test.name} (${Math.round(test.confidenceScore)}% sure)${
+          test.details ? ` — ${test.details}` : ''
+        }`;
+        const lines = doc.splitTextToSize(line, maxWidth - 2);
+        doc.text(lines, margin + 2, y);
+        y += lines.length * 5 + 1;
+      });
+      y += 3;
+    }
+
+    if (data.generalAdvice.length > 0) {
+      ensureSpace(25);
+      doc.setDrawColor(220);
+      doc.line(margin, y, 195, y);
+      y += 7;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('Doctor Advice & Supportive Suggestions:', margin, y);
+      y += 6.5;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
       data.generalAdvice.forEach((tip) => {
+        ensureSpace(14);
         const tipLines = doc.splitTextToSize(`• ${tip}`, maxWidth - 2);
         doc.text(tipLines, margin + 2, y);
         y += tipLines.length * 5;
+      });
+      y += 3;
+    }
+
+    if (data.medicationHistory.length > 0) {
+      ensureSpace(25);
+      doc.setDrawColor(220);
+      doc.line(margin, y, 195, y);
+      y += 7;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text('Patient Medication History (Previous / Ongoing):', margin, y);
+      y += 6.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      data.medicationHistory.forEach((entry) => {
+        ensureSpace(14);
+        const lines = doc.splitTextToSize(`• ${entry}`, maxWidth - 2);
+        doc.text(lines, margin + 2, y);
+        y += lines.length * 5;
       });
     }
 
     doc.setFontSize(8);
     doc.setTextColor(120);
     doc.text(
-      'Generated by MedSheet. Always verify unclear dosages with your prescribing doctor or pharmacist.',
+      'Generated by MedSheet. Always verify unclear dosages or tests with your prescribing doctor or pharmacist.',
       margin,
       287
     );
@@ -309,12 +352,22 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">Dosage</span>
                     <input
                       value={med.dosage}
                       onChange={(e) => updateMed(idx, 'dosage', e.target.value)}
+                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-slate-600">
+                      How to Take / Route
+                    </span>
+                    <input
+                      value={med.route}
+                      onChange={(e) => updateMed(idx, 'route', e.target.value)}
                       className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </label>
@@ -330,7 +383,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">
-                      Meal Timing
+                      Meal / Timing
                     </span>
                     <input
                       value={med.foodInstruction}
@@ -353,7 +406,18 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                 <p className="mt-3 text-sm text-slate-700">
                   <strong className="font-semibold">Daily Slots:</strong> {med.timing.join(' • ')}
                 </p>
-                {med.notes && <p className="mt-1 text-sm text-slate-600">{med.notes}</p>}
+
+                <label className="mt-2.5 block">
+                  <span className="mb-1 block text-xs font-semibold text-slate-600">
+                    Complete Usage Details &amp; Notes
+                  </span>
+                  <textarea
+                    rows={2}
+                    value={med.usageDetails}
+                    onChange={(e) => updateMed(idx, 'usageDetails', e.target.value)}
+                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
+                  />
+                </label>
               </div>
             );
           })}
@@ -361,10 +425,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
 
         {data.generalAdvice.length > 0 && (
           <div className="mt-6 border-t border-slate-200 pt-5">
-            <h3 className="mb-2.5 flex items-center gap-1.5 text-base font-bold text-slate-900">
+            <h3 className="mb-1 flex items-center gap-1.5 text-base font-bold text-slate-900">
               <HeartPulse size={18} className="text-teal-700" />
-              General Care &amp; Supportive Suggestions
+              Doctor Advice &amp; Supportive Suggestions
             </h3>
+            <p className="mb-2.5 text-xs text-slate-500">
+              Includes instructions written on the prescription and aligned supportive care tips.
+            </p>
             <div className="space-y-2">
               {data.generalAdvice.map((item, i) => (
                 <input
@@ -378,6 +445,44 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
           </div>
         )}
       </div>
+
+      {data.suggestedTests.length > 0 && (
+        <section className="rounded-xl border border-sky-200 bg-sky-50/50 p-6 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-sky-950">
+              <FlaskConical size={18} className="text-sky-700" />
+              Suggested Tests &amp; Investigations
+            </h3>
+            <span className="rounded-full bg-sky-100 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
+              {data.suggestedTests.length}{' '}
+              {data.suggestedTests.length === 1 ? 'Test' : 'Tests'}
+            </span>
+          </div>
+          <div className="space-y-3">
+            {data.suggestedTests.map((test, idx) => (
+              <div
+                key={idx}
+                className="rounded-lg border border-sky-200 bg-white p-3.5 shadow-2xs"
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <input
+                    value={test.name}
+                    onChange={(e) => updateTest(idx, 'name', e.target.value)}
+                    className="min-w-56 flex-1 rounded-md border border-slate-300 px-2.5 py-1 text-sm font-bold text-slate-900 focus:border-sky-600 focus:outline-none"
+                  />
+                  {getConfidenceBadge(test.confidenceScore)}
+                </div>
+                <input
+                  value={test.details}
+                  placeholder="Preparation or timing notes"
+                  onChange={(e) => updateTest(idx, 'details', e.target.value)}
+                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 focus:border-sky-600 focus:bg-white focus:outline-none"
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {data.medicationHistory.length > 0 && (
         <section className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-6 shadow-sm">
