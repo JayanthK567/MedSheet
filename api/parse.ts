@@ -28,9 +28,14 @@ export async function POST(request: Request) {
 Rules:
 1. Expand medical shorthand (e.g., OD -> Once daily, BD -> Twice daily, TID -> Three times daily, HS -> At bedtime, SOS -> As needed, PC -> After food, AC -> Before food).
 2. Summarize the diagnosis in 1-2 plain-English sentences under "diagnosisSummary" so a patient without medical training understands what condition is being treated. If no diagnosis is written on the slip, state "No specific diagnosis written on the prescription."
-3. For every medication, explain what it is usually prescribed for in plain language under "commonUse" (e.g., "Used to treat bacterial infections" or "Used to reduce stomach acid and heartburn").
-4. Assign an integer "confidenceScore" from 0 to 100 representing how certain you are of the handwritten drug name and dosage (e.g., 90-100 if crystal clear, 50-75 if partially unclear, below 50 if heavily smudged or ambiguous). Never guess silently—note ambiguities in "notes".
-5. If metadata like patient name, hospital, or date is missing, use "Not specified".`;
+3. Extract "overallDuration" if an overall course length or review/follow-up timeframe is written (e.g., "5 days", "2 weeks", "Review after 7 days"). If not mentioned, return "Not specified".
+4. Separate prior or ongoing medication history from newly prescribed medications:
+   - Put medications listed under sections like "Past History", "Previous Rx", "Previous Investigations & Rx", or marked as already being taken ("On ...") into "medicationHistory" as clear strings (including dose/dates if written). If none is present, return an empty array [].
+   - Put only the newly prescribed medications into "medications".
+5. For every prescribed medication, explain what it is usually used for in plain language under "commonUse".
+6. Assign an integer "confidenceScore" from 0 to 100 representing how certain you are of the handwritten drug name and dosage (90-100 if clear, 50-79 if partially unclear, below 50 if heavily smudged or ambiguous). Note ambiguities in "notes".
+7. Under "generalAdvice", include any non-medication advice written by the doctor PLUS 2-4 practical, safe, everyday supportive care suggestions tailored to the patient's diagnosis or symptoms (for example, "Inhale warm steam frequently" if the patient has a cold or congestion, or "Stay well-hydrated with warm fluids").
+8. If metadata like patient name, hospital, or date is missing, use "Not specified".`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3.5-flash-lite',
@@ -48,6 +53,8 @@ Rules:
             date: { type: Type.STRING },
             diagnosis: { type: Type.STRING },
             diagnosisSummary: { type: Type.STRING },
+            overallDuration: { type: Type.STRING },
+            medicationHistory: { type: Type.ARRAY, items: { type: Type.STRING } },
             medications: {
               type: Type.ARRAY,
               items: {
@@ -87,6 +94,8 @@ Rules:
             'date',
             'diagnosis',
             'diagnosisSummary',
+            'overallDuration',
+            'medicationHistory',
             'medications',
             'generalAdvice',
           ],

@@ -18,6 +18,8 @@ export const PrescriptionSchema = z.object({
   date: z.string(),
   diagnosis: z.string(),
   diagnosisSummary: z.string(),
+  overallDuration: z.string(),
+  medicationHistory: z.array(z.string()),
   medications: z.array(MedicationSchema),
   generalAdvice: z.array(z.string()),
 });
@@ -29,9 +31,14 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
   patientName: 'R. Sharma',
   doctorOrHospital: 'City General Hospital - Outpatient Dept.',
   date: '2026-12-13',
-  diagnosis: 'Acute Upper Respiratory Tract Infection',
+  diagnosis: 'Acute Upper Respiratory Tract Infection (Common Cold)',
   diagnosisSummary:
     'A short-term viral or bacterial infection affecting the nose, throat, and airways, commonly causing fever, sore throat, and nasal congestion.',
+  overallDuration: '5 days (follow up if fever persists)',
+  medicationHistory: [
+    'Cetirizine 10 mg (taken occasionally for seasonal allergies)',
+    'Pantoprazole 40 mg (prior gastritis course completed last month)',
+  ],
   medications: [
     {
       name: 'Amoxicillin + Clavulanic Acid (625 mg)',
@@ -68,8 +75,8 @@ export const SAMPLE_PRESCRIPTION: PrescriptionData = {
     },
   ],
   generalAdvice: [
-    'Drink at least 2.5 liters of warm water daily.',
-    'Steam inhalation twice a day for nasal congestion.',
-    'Follow up after 5 days if fever persists.',
+    'Inhale warm steam frequently (2–3 times a day) to ease nasal and sinus congestion.',
+    'Drink plenty of warm water, soups, or herbal fluids to stay hydrated and soothe your throat.',
+    'Get adequate rest and avoid cold drinks or dusty environments until symptoms clear.',
   ],
 };
