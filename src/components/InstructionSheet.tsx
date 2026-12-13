@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Download,
   AlertTriangle,
@@ -108,8 +109,47 @@ export function InstructionSheet({
   onChange,
   onReset,
 }: InstructionSheetProps) {
+  const [selectedChoices, setSelectedChoices] = useState<Record<number, string>>({});
   const t = SHEET_LABELS[language] ?? SHEET_LABELS.English;
   const isRtl = language.startsWith('Arabic') || language.startsWith('Urdu');
+
+  const getCandidateOptions = (med: Medication): string[] => {
+    const raw = [
+      med.similarMedication,
+      ...(med.lasaCandidates || []),
+      med.name,
+    ];
+    const seen = new Set<string>();
+    const options: string[] = [];
+
+    for (const item of raw) {
+      const trimmed = item?.trim() || '';
+      if (
+        !trimmed ||
+        trimmed.toLowerCase() === 'none' ||
+        trimmed.toLowerCase() === 'n/a'
+      ) {
+        continue;
+      }
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        options.push(trimmed);
+      }
+    }
+    return options;
+  };
+
+  const getActiveChoice = (index: number, med: Medication, options: string[]): string => {
+    const saved = selectedChoices[index];
+    if (saved && options.some((opt) => opt.toLowerCase() === saved.toLowerCase())) {
+      return saved;
+    }
+    const alternative = options.find(
+      (opt) => opt.toLowerCase() !== med.name.trim().toLowerCase()
+    );
+    return alternative || options[0] || '';
+  };
 
   const updateStat = (index: number, field: keyof PatientStat, value: string) => {
     const updatedStats = data.patientStats.map((stat, i) =>
@@ -126,11 +166,19 @@ export function InstructionSheet({
   };
 
   const applySimilarMed = (index: number) => {
-    const updatedMeds = data.medications.map((med, i) =>
-      i === index && med.similarMedication.trim()
-        ? { ...med, name: med.similarMedication.trim(), similarMedication: '' }
-        : med
-    );
+    const updatedMeds = data.medications.map((med, i) => {
+      if (i !== index) return med;
+      const options = getCandidateOptions(med);
+      const chosen = getActiveChoice(index, med, options).trim();
+      if (!chosen) return med;
+
+      return {
+        ...med,
+        name: chosen,
+        similarMedication: chosen,
+        lasaCandidates: options,
+      };
+    });
     onChange({ ...data, medications: updatedMeds });
   };
 
@@ -152,13 +200,13 @@ export function InstructionSheet({
   };
 
   const hasSimilarMed = (med: Medication) => {
-    const val = med.similarMedication?.trim() || '';
-    return (
-      med.confidenceScore < 80 &&
-      val.length > 0 &&
-      val.toLowerCase() !== 'none' &&
-      val.toLowerCase() !== 'n/a'
-    );
+    if (med.confidenceScore >= 80) return false;
+    const options = getCandidateOptions(med);
+    const hasExplicitSimilar =
+      Boolean(med.similarMedication?.trim()) &&
+      med.similarMedication.trim().toLowerCase() !== 'none' &&
+      med.similarMedication.trim().toLowerCase() !== 'n/a';
+    return hasExplicitSimilar || options.length > 1;
   };
 
   const getConfidenceBadge = (score: number) => {
@@ -313,12 +361,8 @@ export function InstructionSheet({
           {data.medications.map((med, idx) => {
             const isLowConfidence = med.confidenceScore < 80;
             const showSimilar = hasSimilarMed(med);
-            const otherCandidates = (med.lasaCandidates || []).filter(
-              (c) =>
-                c.trim() &&
-                c.trim().toLowerCase() !== med.name.trim().toLowerCase() &&
-                c.trim().toLowerCase() !== med.similarMedication.trim().toLowerCase()
-            );
+            const candidateOptions = getCandidateOptions(med);
+            const activeChoice = getActiveChoice(idx, med, candidateOptions);
 
             return (
               <div
@@ -351,17 +395,31 @@ export function InstructionSheet({
                       </p>
                     )}
 
-                    {showSimilar && (
+                    {showSimilar && candidateOptions.length > 0 && (
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-amber-900">
                           {t.closestSoundAlike}
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <PrintableInput
-                            value={med.similarMedication}
-                            onChange={(val) => updateMed(idx, 'similarMedication', val)}
-                            inputClassName="w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
-                          />
+                        <div className="min-w-48 flex-1">
+                          <select
+                            value={activeChoice}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setSelectedChoices((prev) => ({ ...prev, [idx]: nextVal }));
+                              updateMed(idx, 'similarMedication', nextVal);
+                            }}
+                            aria-label={t.closestSoundAlike}
+                            className="w-full cursor-pointer rounded border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none print:hidden"
+                          >
+                            {candidateOptions.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                          <div className="hidden break-words rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 print:block">
+                            {activeChoice}
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -372,13 +430,6 @@ export function InstructionSheet({
                           {t.useInstead}
                         </button>
                       </div>
-                    )}
-
-                    {otherCandidates.length > 0 && (
-                      <p className="text-[11px] text-amber-900">
-                        <strong className="font-semibold">Other similar-sounding checks:</strong>{' '}
-                        {otherCandidates.join(' • ')}
-                      </p>
                     )}
                   </div>
                 )}
