@@ -1,4 +1,8 @@
-import { PrescriptionSchema, type PrescriptionData } from '../types/prescription';
+import {
+  PrescriptionSchema,
+  type OutputLanguage,
+  type PrescriptionData,
+} from '../types/prescription';
 
 function compressImageToBase64(
   file: File,
@@ -38,18 +42,39 @@ function compressImageToBase64(
   });
 }
 
-export async function parsePrescriptionImage(file: File): Promise<PrescriptionData> {
+export async function parsePrescriptionImage(
+  file: File,
+  language: OutputLanguage = 'English'
+): Promise<PrescriptionData> {
   const payload = await compressImageToBase64(file);
 
   const res = await fetch('/api/parse', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ ...payload, language }),
   });
 
   const body = await res.json();
   if (!res.ok) {
     throw new Error(body.error || 'Could not read prescription.');
+  }
+
+  return PrescriptionSchema.parse(body);
+}
+
+export async function translatePrescription(
+  prescription: PrescriptionData,
+  language: OutputLanguage
+): Promise<PrescriptionData> {
+  const res = await fetch('/api/parse', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prescription, language }),
+  });
+
+  const body = await res.json();
+  if (!res.ok) {
+    throw new Error(body.error || 'Could not translate prescription.');
   }
 
   return PrescriptionSchema.parse(body);

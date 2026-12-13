@@ -9,21 +9,106 @@ import {
   FlaskConical,
   ArrowLeftRight,
   Activity,
+  Languages,
 } from 'lucide-react';
-import type {
-  Medication,
-  PatientStat,
-  PrescriptionData,
-  SuggestedTest,
+import {
+  SUPPORTED_LANGUAGES,
+  type Medication,
+  type OutputLanguage,
+  type PatientStat,
+  type PrescriptionData,
+  type SuggestedTest,
 } from '../types/prescription';
 
 interface InstructionSheetProps {
   data: PrescriptionData;
+  language: OutputLanguage;
+  isTranslating: boolean;
+  onLanguageChange: (lang: OutputLanguage) => void;
   onChange: (updated: PrescriptionData) => void;
   onReset: () => void;
 }
 
-export function InstructionSheet({ data, onChange, onReset }: InstructionSheetProps) {
+interface PrintableInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  inputClassName: string;
+  printClassName?: string;
+  disabled?: boolean;
+}
+
+function PrintableInput({
+  value,
+  onChange,
+  placeholder,
+  inputClassName,
+  printClassName,
+  disabled,
+}: PrintableInputProps) {
+  return (
+    <>
+      <input
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputClassName} print:hidden`}
+      />
+      <div
+        className={`hidden break-words whitespace-pre-wrap print:block ${
+          printClassName ?? inputClassName
+        }`}
+      >
+        {value || placeholder || '\u00A0'}
+      </div>
+    </>
+  );
+}
+
+interface PrintableTextareaProps {
+  value: string;
+  onChange: (value: string) => void;
+  rows?: number;
+  textareaClassName: string;
+  disabled?: boolean;
+}
+
+function PrintableTextarea({
+  value,
+  onChange,
+  rows = 2,
+  textareaClassName,
+  disabled,
+}: PrintableTextareaProps) {
+  return (
+    <>
+      <textarea
+        rows={rows}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${textareaClassName} print:hidden`}
+      />
+      <div
+        className={`hidden break-words whitespace-pre-wrap print:block ${textareaClassName}`}
+      >
+        {value || '\u00A0'}
+      </div>
+    </>
+  );
+}
+
+export function InstructionSheet({
+  data,
+  language,
+  isTranslating,
+  onLanguageChange,
+  onChange,
+  onReset,
+}: InstructionSheetProps) {
+  const isRtl = language.startsWith('Arabic') || language.startsWith('Urdu');
+
   const updateStat = (index: number, field: keyof PatientStat, value: string) => {
     const updatedStats = data.patientStats.map((stat, i) =>
       i === index ? { ...stat, [field]: value } : stat
@@ -78,20 +163,20 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
     const rounded = Math.round(score);
     if (rounded >= 80) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
           <CheckCircle2 size={14} /> {rounded}% sure
         </span>
       );
     }
     if (rounded >= 50) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
           <AlertTriangle size={14} /> {rounded}% sure
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800">
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800">
         <AlertTriangle size={14} /> {rounded}% sure
       </span>
     );
@@ -106,34 +191,54 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
   };
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:shadow-none">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-6">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm print:border-slate-300 print:p-4 print:shadow-none">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded bg-teal-700 px-2 py-0.5 text-xs font-bold tracking-wide text-white">
                 MedSheet
               </span>
               <h2 className="text-xl font-bold text-slate-900">Medication Instruction Sheet</h2>
             </div>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 break-words text-sm text-slate-500">
               {data.doctorOrHospital} • {data.date}
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5 print:hidden">
+          <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+              <Languages size={15} className="text-teal-700" />
+              <select
+                value={language}
+                disabled={isTranslating}
+                onChange={(e) => onLanguageChange(e.target.value as OutputLanguage)}
+                aria-label="Output language"
+                className="cursor-pointer bg-transparent font-semibold text-slate-900 focus:outline-none"
+              >
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <button
               type="button"
+              disabled={isTranslating}
               onClick={onReset}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <RotateCcw size={16} />
               New Scan
             </button>
+
             <button
               type="button"
+              disabled={isTranslating}
               onClick={handlePrintUi}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-teal-700 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
             >
               <Download size={16} />
               Download PDF
@@ -141,34 +246,40 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
           </div>
         </div>
 
-        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <label className="block">
+        {isTranslating && (
+          <div className="mb-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-medium text-teal-800 print:hidden">
+            Translating instruction sheet into {language}...
+          </div>
+        )}
+
+        <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3 print:grid-cols-3">
+          <label className="block min-w-0">
             <span className="mb-1 block text-xs font-semibold text-slate-600">Patient Name</span>
-            <input
+            <PrintableInput
               value={data.patientName}
-              onChange={(e) => onChange({ ...data, patientName: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+              onChange={(val) => onChange({ ...data, patientName: val })}
+              inputClassName="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </label>
-          <label className="block">
+          <label className="block min-w-0">
             <span className="mb-1 block text-xs font-semibold text-slate-600">
               Diagnosis / Reason
             </span>
-            <input
+            <PrintableInput
               value={data.diagnosis}
-              onChange={(e) => onChange({ ...data, diagnosis: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+              onChange={(val) => onChange({ ...data, diagnosis: val })}
+              inputClassName="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </label>
-          <label className="block">
+          <label className="block min-w-0">
             <span className="mb-1 block text-xs font-semibold text-slate-600">
               Overall Duration
             </span>
-            <input
+            <PrintableInput
               value={data.overallDuration}
               placeholder="Not specified"
-              onChange={(e) => onChange({ ...data, overallDuration: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+              onChange={(val) => onChange({ ...data, overallDuration: val })}
+              inputClassName="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </label>
         </div>
@@ -178,15 +289,12 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-teal-900">
               <Info size={14} /> Diagnosis Summary
             </span>
-            <textarea
+            <PrintableTextarea
               rows={2}
               value={data.diagnosisSummary}
-              onChange={(e) => onChange({ ...data, diagnosisSummary: e.target.value })}
-              className="w-full rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none print:hidden"
+              onChange={(val) => onChange({ ...data, diagnosisSummary: val })}
+              textareaClassName="w-full rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
             />
-            <div className="hidden whitespace-pre-wrap rounded-md border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-800 print:block">
-              {data.diagnosisSummary}
-            </div>
           </label>
         </div>
 
@@ -208,12 +316,14 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                     : 'border-slate-200 bg-slate-50'
                 }`}
               >
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <input
-                    value={med.name}
-                    onChange={(e) => updateMed(idx, 'name', e.target.value)}
-                    className="min-w-60 flex-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
-                  />
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <PrintableInput
+                      value={med.name}
+                      onChange={(val) => updateMed(idx, 'name', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-base font-bold text-slate-900 focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
                   {getConfidenceBadge(med.confidenceScore)}
                 </div>
 
@@ -222,11 +332,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                     <span className="text-xs font-semibold text-amber-900">
                       Closest sound-alike:
                     </span>
-                    <input
-                      value={med.similarMedication}
-                      onChange={(e) => updateMed(idx, 'similarMedication', e.target.value)}
-                      className="min-w-44 flex-1 rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
-                    />
+                    <div className="min-w-0 flex-1">
+                      <PrintableInput
+                        value={med.similarMedication}
+                        onChange={(val) => updateMed(idx, 'similarMedication', val)}
+                        inputClassName="w-full rounded border border-amber-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 focus:border-amber-600 focus:outline-none"
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={() => applySimilarMed(idx)}
@@ -243,66 +355,66 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                     <span className="mb-1 block text-xs font-semibold text-slate-600">
                       Usually Used For
                     </span>
-                    <input
+                    <PrintableInput
                       value={med.commonUse}
-                      onChange={(e) => updateMed(idx, 'commonUse', e.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
+                      onChange={(val) => updateMed(idx, 'commonUse', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
                     />
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <label className="block">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5 print:grid-cols-3">
+                  <label className="block min-w-0">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">Dosage</span>
-                    <input
+                    <PrintableInput
                       value={med.dosage}
-                      onChange={(e) => updateMed(idx, 'dosage', e.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                      onChange={(val) => updateMed(idx, 'dosage', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </label>
-                  <label className="block">
+                  <label className="block min-w-0">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">
                       How to Take / Route
                     </span>
-                    <input
+                    <PrintableInput
                       value={med.route}
-                      onChange={(e) => updateMed(idx, 'route', e.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                      onChange={(val) => updateMed(idx, 'route', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </label>
-                  <label className="block">
+                  <label className="block min-w-0">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">
                       Frequency
                     </span>
-                    <input
+                    <PrintableInput
                       value={med.frequency}
-                      onChange={(e) => updateMed(idx, 'frequency', e.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                      onChange={(val) => updateMed(idx, 'frequency', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </label>
-                  <label className="block">
+                  <label className="block min-w-0">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">
                       Meal / Timing
                     </span>
-                    <input
+                    <PrintableInput
                       value={med.foodInstruction}
-                      onChange={(e) => updateMed(idx, 'foodInstruction', e.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                      onChange={(val) => updateMed(idx, 'foodInstruction', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </label>
-                  <label className="block">
+                  <label className="block min-w-0">
                     <span className="mb-1 block text-xs font-semibold text-slate-600">
                       Duration
                     </span>
-                    <input
+                    <PrintableInput
                       value={med.duration}
-                      onChange={(e) => updateMed(idx, 'duration', e.target.value)}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
+                      onChange={(val) => updateMed(idx, 'duration', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </label>
                 </div>
 
-                <p className="mt-3 text-sm text-slate-700">
+                <p className="mt-3 break-words text-sm text-slate-700">
                   <strong className="font-semibold">Daily Slots:</strong> {med.timing.join(' • ')}
                 </p>
 
@@ -310,15 +422,12 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
                   <span className="mb-1 block text-xs font-semibold text-slate-600">
                     Complete Usage Details &amp; Notes
                   </span>
-                  <textarea
+                  <PrintableTextarea
                     rows={2}
                     value={med.usageDetails}
-                    onChange={(e) => updateMed(idx, 'usageDetails', e.target.value)}
-                    className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none print:hidden"
+                    onChange={(val) => updateMed(idx, 'usageDetails', val)}
+                    textareaClassName="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:outline-none"
                   />
-                  <div className="hidden whitespace-pre-wrap rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 print:block">
-                    {med.usageDetails}
-                  </div>
                 </label>
               </div>
             );
@@ -326,7 +435,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
         </div>
 
         {data.generalAdvice.length > 0 && (
-          <div className="mt-6 break-inside-avoid border-t border-slate-200 pt-5">
+          <div className="mt-6 border-t border-slate-200 pt-5">
             <h3 className="mb-1 flex items-center gap-1.5 text-base font-bold text-slate-900">
               <HeartPulse size={18} className="text-teal-700" />
               Doctor Advice &amp; Supportive Suggestions
@@ -336,12 +445,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
             </p>
             <div className="space-y-2">
               {data.generalAdvice.map((item, i) => (
-                <input
-                  key={i}
-                  value={item}
-                  onChange={(e) => updateAdvice(i, e.target.value)}
-                  className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:bg-white focus:outline-none"
-                />
+                <div key={i} className="break-inside-avoid">
+                  <PrintableInput
+                    value={item}
+                    onChange={(val) => updateAdvice(i, val)}
+                    inputClassName="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm text-slate-800 focus:border-teal-600 focus:bg-white focus:outline-none"
+                  />
+                </div>
               ))}
             </div>
           </div>
@@ -349,7 +459,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
       </div>
 
       {data.patientStats.length > 0 && (
-        <section className="break-inside-avoid rounded-xl border border-emerald-200 bg-emerald-50/50 p-6 shadow-sm print:shadow-none">
+        <section className="break-inside-avoid rounded-xl border border-emerald-200 bg-emerald-50/50 p-6 shadow-sm print:p-4 print:shadow-none">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-base font-bold text-emerald-950">
               <Activity size={18} className="text-emerald-700" />
@@ -359,21 +469,21 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
               Recorded Vitals
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 print:grid-cols-4">
             {data.patientStats.map((stat, idx) => (
               <div
                 key={idx}
-                className="rounded-lg border border-emerald-200 bg-white p-3"
+                className="min-w-0 rounded-lg border border-emerald-200 bg-white p-3"
               >
-                <input
+                <PrintableInput
                   value={stat.label}
-                  onChange={(e) => updateStat(idx, 'label', e.target.value)}
-                  className="mb-1 w-full text-xs font-semibold text-slate-500 focus:text-emerald-700 focus:outline-none"
+                  onChange={(val) => updateStat(idx, 'label', val)}
+                  inputClassName="mb-1 w-full text-xs font-semibold text-slate-500 focus:text-emerald-700 focus:outline-none"
                 />
-                <input
+                <PrintableInput
                   value={stat.value}
-                  onChange={(e) => updateStat(idx, 'value', e.target.value)}
-                  className="w-full text-base font-bold text-slate-900 focus:text-emerald-700 focus:outline-none"
+                  onChange={(val) => updateStat(idx, 'value', val)}
+                  inputClassName="w-full text-base font-bold text-slate-900 focus:text-emerald-700 focus:outline-none"
                 />
               </div>
             ))}
@@ -382,7 +492,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
       )}
 
       {data.suggestedTests.length > 0 && (
-        <section className="break-inside-avoid rounded-xl border border-sky-200 bg-sky-50/50 p-6 shadow-sm print:shadow-none">
+        <section className="rounded-xl border border-sky-200 bg-sky-50/50 p-6 shadow-sm print:p-4 print:shadow-none">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-base font-bold text-sky-950">
               <FlaskConical size={18} className="text-sky-700" />
@@ -397,21 +507,23 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
             {data.suggestedTests.map((test, idx) => (
               <div
                 key={idx}
-                className="rounded-lg border border-sky-200 bg-white p-3.5"
+                className="break-inside-avoid rounded-lg border border-sky-200 bg-white p-3.5"
               >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <input
-                    value={test.name}
-                    onChange={(e) => updateTest(idx, 'name', e.target.value)}
-                    className="min-w-56 flex-1 rounded-md border border-slate-300 px-2.5 py-1 text-sm font-bold text-slate-900 focus:border-sky-600 focus:outline-none"
-                  />
+                <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <PrintableInput
+                      value={test.name}
+                      onChange={(val) => updateTest(idx, 'name', val)}
+                      inputClassName="w-full rounded-md border border-slate-300 px-2.5 py-1 text-sm font-bold text-slate-900 focus:border-sky-600 focus:outline-none"
+                    />
+                  </div>
                   {getConfidenceBadge(test.confidenceScore)}
                 </div>
-                <input
+                <PrintableInput
                   value={test.details}
                   placeholder="Preparation or timing notes"
-                  onChange={(e) => updateTest(idx, 'details', e.target.value)}
-                  className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 focus:border-sky-600 focus:bg-white focus:outline-none"
+                  onChange={(val) => updateTest(idx, 'details', val)}
+                  inputClassName="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700 focus:border-sky-600 focus:bg-white focus:outline-none"
                 />
               </div>
             ))}
@@ -420,7 +532,7 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
       )}
 
       {data.medicationHistory.length > 0 && (
-        <section className="break-inside-avoid rounded-xl border border-indigo-200 bg-indigo-50/50 p-6 shadow-sm print:shadow-none">
+        <section className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-6 shadow-sm print:p-4 print:shadow-none">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-base font-bold text-indigo-950">
               <History size={18} className="text-indigo-700" />
@@ -436,12 +548,13 @@ export function InstructionSheet({ data, onChange, onReset }: InstructionSheetPr
           </p>*/}
           <div className="space-y-2">
             {data.medicationHistory.map((entry, i) => (
-              <input
-                key={i}
-                value={entry}
-                onChange={(e) => updateHistory(i, e.target.value)}
-                className="w-full rounded-md border border-indigo-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none"
-              />
+              <div key={i} className="break-inside-avoid">
+                <PrintableInput
+                  value={entry}
+                  onChange={(val) => updateHistory(i, val)}
+                  inputClassName="w-full rounded-md border border-indigo-200 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none"
+                />
+              </div>
             ))}
           </div>
         </section>

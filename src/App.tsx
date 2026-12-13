@@ -1,24 +1,65 @@
 import { useState } from 'react';
 import { UploadZone } from './components/UploadZone';
 import { InstructionSheet } from './components/InstructionSheet';
-import { parsePrescriptionImage } from './services/parsePrescription';
-import { SAMPLE_PRESCRIPTION, type PrescriptionData } from './types/prescription';
+import {
+  parsePrescriptionImage,
+  translatePrescription,
+} from './services/parsePrescription';
+import {
+  SAMPLE_PRESCRIPTION,
+  type OutputLanguage,
+  type PrescriptionData,
+} from './types/prescription';
 
 export function App() {
   const [prescription, setPrescription] = useState<PrescriptionData | null>(null);
+  const [language, setLanguage] = useState<OutputLanguage>('English');
   const [isLoading, setIsLoading] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleExtract = async (file: File) => {
     setIsLoading(true);
     setError(null);
     try {
-      const parsed = await parsePrescriptionImage(file);
+      const parsed = await parsePrescriptionImage(file, language);
       setPrescription(parsed);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not read prescription.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleLoadSample = async () => {
+    setError(null);
+    if (language === 'English') {
+      setPrescription(SAMPLE_PRESCRIPTION);
+      return;
+    }
+    setIsLoading(true);
+    try {
+      const translated = await translatePrescription(SAMPLE_PRESCRIPTION, language);
+      setPrescription(translated);
+    } catch {
+      setPrescription(SAMPLE_PRESCRIPTION);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLiveLanguageSwitch = async (nextLanguage: OutputLanguage) => {
+    setLanguage(nextLanguage);
+    if (!prescription) return;
+    setIsTranslating(true);
+    setError(null);
+    try {
+      const translated = await translatePrescription(prescription, nextLanguage);
+      setPrescription(translated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not translate sheet.');
+    } finally {
+      setIsTranslating(false);
     }
   };
 
@@ -40,6 +81,9 @@ export function App() {
       {prescription ? (
         <InstructionSheet
           data={prescription}
+          language={language}
+          isTranslating={isTranslating}
+          onLanguageChange={handleLiveLanguageSwitch}
           onChange={setPrescription}
           onReset={() => {
             setPrescription(null);
@@ -48,11 +92,10 @@ export function App() {
         />
       ) : (
         <UploadZone
+          language={language}
+          onLanguageChange={setLanguage}
           onExtract={handleExtract}
-          onLoadSample={() => {
-            setError(null);
-            setPrescription(SAMPLE_PRESCRIPTION);
-          }}
+          onLoadSample={handleLoadSample}
           isLoading={isLoading}
         />
       )}

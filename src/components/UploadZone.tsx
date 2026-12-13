@@ -1,13 +1,22 @@
 import { useState, type ChangeEvent, type DragEvent } from 'react';
-import { Upload, FileText, Sparkles } from 'lucide-react';
+import { Upload, FileText, Sparkles, Languages } from 'lucide-react';
+import { SUPPORTED_LANGUAGES, type OutputLanguage } from '../types/prescription';
 
 interface UploadZoneProps {
+  language: OutputLanguage;
+  onLanguageChange: (lang: OutputLanguage) => void;
   onExtract: (file: File) => void;
   onLoadSample: () => void;
   isLoading: boolean;
 }
 
-export function UploadZone({ onExtract, onLoadSample, isLoading }: UploadZoneProps) {
+export function UploadZone({
+  language,
+  onLanguageChange,
+  onExtract,
+  onLoadSample,
+  isLoading,
+}: UploadZoneProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -77,26 +86,45 @@ export function UploadZone({ onExtract, onLoadSample, isLoading }: UploadZonePro
         )}
       </label>
 
-      <div className="mt-4 flex flex-wrap gap-3">
-        <button
-          type="button"
-          disabled={!selectedFile || isLoading}
-          onClick={() => selectedFile && onExtract(selectedFile)}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Sparkles size={18} />
-          {isLoading ? 'Reading handwriting...' : 'Generate Instruction Sheet'}
-        </button>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            disabled={!selectedFile || isLoading}
+            onClick={() => selectedFile && onExtract(selectedFile)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Sparkles size={18} />
+            {isLoading ? 'Reading handwriting...' : 'Generate Instruction Sheet'}
+          </button>
 
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={onLoadSample}
-          className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <FileText size={18} />
-          Try Sample Data
-        </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onLoadSample}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileText size={18} />
+            Try Sample Data
+          </button>
+        </div>
+
+        <label className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm">
+          <Languages size={16} className="text-teal-700" />
+          <span className="font-medium text-slate-600">Output Language:</span>
+          <select
+            value={language}
+            disabled={isLoading}
+            onChange={(e) => onLanguageChange(e.target.value as OutputLanguage)}
+            className="cursor-pointer bg-transparent font-semibold text-slate-900 focus:outline-none"
+          >
+            {SUPPORTED_LANGUAGES.map((lang) => (
+              <option key={lang} value={lang}>
+                {lang}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </div>
   );

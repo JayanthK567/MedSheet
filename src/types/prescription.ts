@@ -1,5 +1,22 @@
 import { z } from 'zod';
 
+export const SUPPORTED_LANGUAGES = [
+  'English',
+  'Hindi (हिन्दी)',
+  'Telugu (తెలుగు)',
+  'Tamil (தமிழ்)',
+  'Kannada (ಕನ್ನಡ)',
+  'Malayalam (മലയാളം)',
+  'Marathi (मराठी)',
+  'Bengali (বাংলা)',
+  'Gujarati (ગુજરાતી)',
+  'Urdu (اردو)',
+  'Spanish (Español)',
+  'Arabic (العربية)',
+] as const;
+
+export type OutputLanguage = (typeof SUPPORTED_LANGUAGES)[number];
+
 export const PatientStatSchema = z.object({
   label: z.string().min(1),
   value: z.string().min(1),
